@@ -27,6 +27,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextMotion
 import kotlin.math.sqrt
+// Class 2
+import android.graphics.Color
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.viewinterop.AndroidView
+import com.github.mikephil.charting.charts.BarChart
+import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.data.BarData
+import com.github.mikephil.charting.data.BarDataSet
+import com.github.mikephil.charting.data.BarEntry
 
 @SuppressLint("SetTextI18n")
 class MainActivity : ComponentActivity(), SensorEventListener {
@@ -51,6 +63,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var baseLineY = 0f
     private var baseLineZ = 9.8f
 
+    // Chart - one barchart view, kept here so setupChart() can reach it
+    private lateinit var barChart: BarChart
+
+    // Sample data: 0f makes a visable gap
+    private val hourlySteps = floatArrayOf(1000f, 1200f, 0f, 800f)
+
     companion object {
         // Motion threshold in m/s^2 after the baseline is subtracted
         private const val STATIONARY_THRESHOLD = 2.0f
@@ -67,8 +85,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     FitnessTrackerScreen(
                         motionText = motionText,
                         gyroText = gyroText,
-                        directionText = directionText
-
+                        directionText = directionText,
+                        onRefreshChartClick = { setupChart() },
+                        onChartCreated = { chart ->
+                            barChart = chart
+                            setupChart()
+                        }
                     )
                 }
             }
@@ -131,10 +153,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             //  safe copy of its values in magnetValues, the same way the
             //  accelerometer case does, then call the compass function.
             Sensor.TYPE_GYROSCOPE -> {
-                val x = event.values[0]
-                val y = event.values[1]
-                val z = event.values[2]
-                gyroText = "Rotation: $x, $y, $z"
+                handleGyroscope(event.values)
             }
 
             Sensor.TYPE_MAGNETIC_FIELD -> {
@@ -165,6 +184,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         else -> "Jogging"
     }
 
+    private fun handleGyroscope(values: FloatArray) {
+        gyroText =
+            "Rotation (Pitch, Roll, Yaw): ${"%.2f".format(values[0])},${"%.2f".format(values[1])},${
+                "%.2f".format(values[2])
+            }"
+    }
+
     // Sensor fusion - the compass needs the latest reading of both the accelerometer and magnetometer
     private fun updateCompass() {
         val rotationMatrix = FloatArray(9)
@@ -190,6 +216,43 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         degrees < 225 -> "S"
         else -> "W"
     }
+
+    // Build the chart: BarEntry -> BarDataSet -> BarData, then style it.
+    private fun setupChart() {
+        // layer 1 : one bar entry per hour of the day (x = hour number, y = steps)
+        val entries = hourlySteps.mapIndexed { index, value ->
+            BarEntry(index.toFloat(), value)
+        }
+        // layer 2: the series and its style
+        val dataSet = BarDataSet(entries, "Steps").apply {
+            color = Color.BLUE
+            valueTextSize = 10f
+        }
+        // ----- ASSIGNMENT 2
+        // 1 line. Make the numbers above the bars size 10.
+        // The data set owns those numbers, so the line goes here.
+        // Use the property valueTextSize. It needs a Float.
+
+
+        // layer 3: hand the data to the chart and redraw it
+        barChart.apply {
+            // ---- ASSIGNMENT 2
+            // 1 line. Show the words Step Count per Hour in the chart's
+            // corner. The chart owns that label, so the line goes here.
+            // Use the chart's description, then its text. Words need quotes.
+
+            xAxis.position = XAxis.XAxisPosition.BOTTOM
+            xAxis.granularity = 1f
+            axisRight.isEnabled = false
+            setFitBars(true)
+            animateY(800)
+            invalidate()
+        }
+
+
+        barChart.data = BarData(dataSet)
+        barChart.invalidate()
+    }
 }
 
 
@@ -197,7 +260,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 fun FitnessTrackerScreen(
     motionText: String,
     gyroText: String,
-    directionText: String
+    directionText: String,
+    onRefreshChartClick: () -> Unit,
+    onChartCreated: (BarChart) -> Unit
 ) {
     // One scrolling column to hold all the text.
     Column(
@@ -209,6 +274,26 @@ fun FitnessTrackerScreen(
         Text(text = motionText, fontSize = 20.sp, modifier = Modifier.padding(bottom = 20.dp))
         Text(text = gyroText, fontSize = 20.sp, modifier = Modifier.padding(bottom = 20.dp))
         Text(text = directionText, fontSize = 20.sp, modifier = Modifier.padding(bottom = 20.dp))
+
+        // AndroidView puts an ild-style View (the chart) inside compose
+        AndroidView(
+            factory = { context ->
+                val chart = BarChart(context)
+                onChartCreated(chart)
+                chart
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                .padding(bottom = 16.dp)
+        )
+        Button(
+            onClick = onRefreshChartClick,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text("Refresh Chart")
+        }
     }
 }
+
 
