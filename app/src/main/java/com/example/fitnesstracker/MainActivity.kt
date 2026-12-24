@@ -240,6 +240,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             // 1 line. Show the words Step Count per Hour in the chart's
             // corner. The chart owns that label, so the line goes here.
             // Use the chart's description, then its text. Words need quotes.
+            description.text = "Step Count per Hour"
 
             xAxis.position = XAxis.XAxisPosition.BOTTOM
             xAxis.granularity = 1f
